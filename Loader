@@ -644,13 +644,20 @@ Launch(gm)
     p := InStr(code, "`n")
     head := "Global M0MLoaderDir := " Quote(AppDir) "`nGlobal M0MLoaderPath := " Quote(A_ScriptFullPath) "`n"
     code := SubStr(code, 1, p) head SubStr(code, p + 1)
-    if (!RunFromMemory(code)) {
-        BtnTxt := "launch", Busy := false
-        Status("could not start AutoHotkey", true)
+    if (!(hProc := RunFromMemory(code))) {
+        BtnTxt := "retry", Busy := false, DL.on := false
+        Status("could not start the macro - your antivirus may be blocking AutoHotkey", true)
         return
     }
-    Sleep(400)
-    Quit()
+    Status("starting " gm.name "...")
+    res := WatchMacro(hProc)                                              ; (the loader stays open until the macro is really up)
+    DllCall("CloseHandle", "Ptr", hProc)
+    if (SubStr(res, 1, 4) = "exit") {
+        BtnTxt := "retry", Busy := false, DL.on := false
+        Status("the macro closed right away (code " SubStr(res, 6) ") - antivirus, or the loader is in a ZIP / protected folder", true)
+        return
+    }
+    Quit()                                                                ; ("ok", or "slow": still running after 12 s, so it is starting)
 }
 
 Quote(s) => '"' StrReplace(s, '"', '""') '"'
@@ -971,7 +978,7 @@ RunFromMemory(code)
         DllCall("CloseHandle", "Ptr", hWrite)
         return false
     }
-    DllCall("CloseHandle", "Ptr", NumGet(pi, 0, "Ptr"))
+    hProc := NumGet(pi, 0, "Ptr")                                         ; (kept: Launch watches whether the macro really starts)
     DllCall("CloseHandle", "Ptr", NumGet(pi, A_PtrSize, "Ptr"))
     n := StrPut(code, "UTF-8") - 1
     buf := Buffer(n)
@@ -983,7 +990,29 @@ RunFromMemory(code)
         off += written
     }
     DllCall("CloseHandle", "Ptr", hWrite)
-    return off >= n
+    if (off < n) {                                                        ; (the macro stopped taking its code: it is not running)
+        DllCall("CloseHandle", "Ptr", hProc)
+        return 0
+    }
+    return hProc                                                          ; (the macro's process; the caller closes it)
+}
+
+; waits until the started macro shows a window; "ok", "slow" (still running, no window yet) or "exit <code>" (it closed)
+WatchMacro(hProc, ms := 12000)
+{
+    pid := DllCall("GetProcessId", "Ptr", hProc, "UInt")
+    t0 := A_TickCount
+    while (A_TickCount - t0 < ms) {
+        if (DllCall("WaitForSingleObject", "Ptr", hProc, "UInt", 0) = 0) {   ; (the process has ended)
+            code := 0
+            DllCall("GetExitCodeProcess", "Ptr", hProc, "UInt*", &code)
+            return "exit " code
+        }
+        if (WinExist("ahk_pid " pid " ahk_class AutoHotkeyGUI"))          ; (a visible window of the macro: it is up)
+            return "ok"
+        Sleep(50)
+    }
+    return "slow"
 }
 
 Quit(*)
