@@ -658,6 +658,39 @@ AskKey()
     return true
 }
 
+; a short id of this PC: a SHA-256 of the Windows machine GUID (the GUID itself never leaves the PC); sent with the key so the owner sees which machine redeemed it
+HwId()
+{
+    static id := ""
+    if (id != "")
+        return id
+    guid := ""
+    try guid := RegRead("HKLM\SOFTWARE\Microsoft\Cryptography", "MachineGuid")
+    if (guid = "")
+        return ""
+    s := "destiny|" guid
+    hProv := 0, hHash := 0
+    try {
+        if (!DllCall("advapi32\CryptAcquireContextW", "Ptr*", &hProv, "Ptr", 0, "Ptr", 0, "UInt", 24, "UInt", 0xF0000000))
+            return ""
+        DllCall("advapi32\CryptCreateHash", "Ptr", hProv, "UInt", 0x800C, "Ptr", 0, "UInt", 0, "Ptr*", &hHash)
+        buf := Buffer(StrPut(s, "UTF-8"))
+        StrPut(s, buf, "UTF-8")
+        DllCall("advapi32\CryptHashData", "Ptr", hHash, "Ptr", buf, "UInt", buf.Size - 1, "UInt", 0)
+        len := 32, out := Buffer(32)
+        DllCall("advapi32\CryptGetHashParam", "Ptr", hHash, "UInt", 2, "Ptr", out, "UInt*", &len, "UInt", 0)
+        hex := ""
+        Loop 16
+            hex .= Format("{:02X}", NumGet(out, A_Index - 1, "UChar"))
+        id := hex
+    }
+    if (hHash)
+        DllCall("advapi32\CryptDestroyHash", "Ptr", hHash)
+    if (hProv)
+        DllCall("advapi32\CryptReleaseContext", "Ptr", hProv, "UInt", 0)
+    return id
+}
+
 KeyFinish(ok)
 {
     global KeyAsk
@@ -814,8 +847,11 @@ HttpStart(url, accept := "", range := "", recv := 4000, stamp := "")
         req.Open("GET", url (InStr(url, "?") ? "&" : "?") "t=" (stamp != "" ? stamp : A_TickCount), true)
         if (accept != "")
             req.SetRequestHeader("Accept", accept)
-        if (DAUTH != "" && DKey != "" && SubStr(url, 1, StrLen(DAUTH)) = DAUTH)
+        if (DAUTH != "" && DKey != "" && SubStr(url, 1, StrLen(DAUTH)) = DAUTH) {
             req.SetRequestHeader("X-Destiny-Key", DKey)
+            req.SetRequestHeader("X-Destiny-Hwid", HwId())
+            req.SetRequestHeader("X-Destiny-Pc", RegExReplace(A_ComputerName, "[^A-Za-z0-9_-]"))
+        }
         if (range != "")
             req.SetRequestHeader("Range", range)
         req.Send()
