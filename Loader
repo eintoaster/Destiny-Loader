@@ -658,7 +658,7 @@ AskKey()
     return true
 }
 
-; a short id of this PC: a SHA-256 of the Windows machine GUID (the GUID itself never leaves the PC); sent with the key so the owner sees which machine redeemed it
+; 
 HwId()
 {
     static id := ""
