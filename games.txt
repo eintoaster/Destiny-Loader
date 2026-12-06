@@ -7,3 +7,4 @@ news|Loader: each game has its own colors, version and tag
 news|Loader: the launch button shows the download progress
 Evade|M0MENT4M Movement Macro|https://raw.githubusercontent.com/eintoaster/Macros/main/M0MENT4M|22D3EE-8B5CF6|2.3|updated
 The Strongest Battlegrounds|Destiny TSB Macro|https://raw.githubusercontent.com/eintoaster/Macros/main/Destiny%20Tsb|cosmic|1.2|beta
+Blade Ball|Destiny Blade Ball Macro|https://destiny-api.maki02.workers.dev/macro/bb|ember|1.0|key
