@@ -18,6 +18,8 @@ for old in [AppDir "\Destiny\configs\loader.ini", AppDir "\M0MENT4M\configs\load
 }
 Global Dark := true
 try Dark := IniRead(PrefFile, "loader", "dark", "1") = "1"
+Global DKey := ""                       ; (the user's Destiny key: sent to the Destiny server with every macro download)
+try DKey := Trim(IniRead(PrefFile, "loader", "key", ""))
 
 LoaderLinks()
 
@@ -29,8 +31,10 @@ Global THEMES := Map("aurora", AUR, "cosmic", COSMIC
     , "violet", [[139, 92, 246], [99, 102, 241], [192, 132, 252]], "ocean", [[56, 189, 248], [37, 99, 235], [34, 211, 238]]
     , "mint", [[52, 211, 153], [20, 184, 166], [163, 230, 53]], "gold", [[251, 191, 36], [245, 158, 11], [253, 224, 71]])
 ; games.txt: name|subtitle|raw link|theme|version|tag (the last three are optional)
+; (the built-in list used before games.txt arrives: through the Destiny server once DAUTH is set, else the raw links)
 Global GAMES := [MakeGame("Evade", "M0MENT4M Movement Macro", REPO "M0MENT4M", "aurora", "2.2")
-    , MakeGame("The Strongest Battlegrounds", "Destiny TSB Macro", REPO "Destiny%20Tsb", "cosmic", "1.2", "beta")]
+    , MakeGame("The Strongest Battlegrounds", "Destiny TSB Macro", REPO "Destiny%20Tsb", "cosmic", "1.2", "beta")
+    , MakeGame("Blade Ball", "Destiny Blade Ball Macro", DAUTH "macro/bb", "ember", "1.0", "key")]
 Global LastGame := ""
 Global Changelog := "M0MENT4M 2.2 Update! · TSB Update v1.2 Beta"
 Global News := []                      ; (the changelog popup's lines: "news|..." in games.txt)
@@ -622,15 +626,35 @@ QuickStart()
     Launch(GAMES[Sel])
 }
 
+AskKey()
+{
+    global DKey, PrefDir, PrefFile
+    ib := InputBox("Enter your Destiny key.`nAsk the Destiny owner if you do not have one.", "Destiny", "w380 h150", DKey)
+    if (ib.Result != "OK" || Trim(ib.Value) = "")
+        return false
+    DKey := Trim(ib.Value)
+    try DirCreate(PrefDir), IniWrite(DKey, PrefFile, "loader", "key")
+    return true
+}
+
 Launch(gm)
 {
-    global BtnTxt, Busy, DL, HttpLast, Anim
+    global BtnTxt, Busy, DL, HttpLast, Anim, DKey, DAUTH, PrefFile
+    needKey := (DAUTH != "" && SubStr(gm.url, 1, StrLen(DAUTH)) = DAUTH)
+    if (needKey && DKey = "" && !AskKey()) {
+        Status("a key is needed to load this macro", true)
+        return
+    }
     Busy := true
     BtnTxt := "loading", DL.p := 0, Anim["dl"] := 0, DL.on := true
     Status("getting the latest version")
     try DirCreate(PrefDir), IniWrite(gm.name, PrefFile, "loader", "game"), IniWrite(gm.url, PrefFile, "loader", "url")
     code := LoadMacro(gm.url)
     if (!IsMacro(code)) {
+        if (needKey && HttpLast = 401) {                                  ; (the server did not accept the key: forget it, the next try asks again)
+            DKey := ""
+            try IniDelete(PrefFile, "loader", "key")
+        }
         DL.on := false, BtnTxt := "retry", Busy := false                  ; (the button stays the way to try again)
         Status(DlWhy(HttpLast) . (HttpNote != "" ? "  [" HttpNote "]" : ""), true)   ; (in brackets: what exactly failed, for finding the cause)
         return
@@ -681,7 +705,7 @@ WriteText(path, txt, enc := "UTF-8-RAW")
 ; recv: how long (ms) the answer may take to arrive; stamp: the "?t=" that keeps caches from serving an old copy (pieces of one file share one)
 HttpStart(url, accept := "", range := "", recv := 4000, stamp := "")
 {
-    global SrcDir
+    global SrcDir, DKey, DAUTH
     if (SrcDir != "") {
         txt := FileText(SrcDir "\" StrReplace(RegExReplace(RegExReplace(url, "\?.*"), ".*/"), "%20", " "))
         return {text: txt, status: txt = "" ? 404 : 200}
@@ -692,6 +716,8 @@ HttpStart(url, accept := "", range := "", recv := 4000, stamp := "")
         req.Open("GET", url (InStr(url, "?") ? "&" : "?") "t=" (stamp != "" ? stamp : A_TickCount), true)
         if (accept != "")
             req.SetRequestHeader("Accept", accept)
+        if (DAUTH != "" && DKey != "" && SubStr(url, 1, StrLen(DAUTH)) = DAUTH)
+            req.SetRequestHeader("X-Destiny-Key", DKey)
         if (range != "")
             req.SetRequestHeader("Range", range)
         req.Send()
@@ -852,6 +878,8 @@ DlWhy(st)
         return "no connection - check your internet, then click retry"
     if (st = -1)
         return "loading was cut off - click retry"
+    if (st = 401)
+        return "your key was not accepted - click retry and enter it again"
     if (st = 403 || st = 429)
         return "the server is busy right now - wait a few seconds, then click retry"
     if (st = 404)
@@ -1519,4 +1547,8 @@ LoaderLinks()
     global LOADER_API := "https://api.github.com/repos/eintoaster/Destiny-Loader/contents/Loader"
     global LOADER_RAW := LREPO "Loader"
     global SrcDir := ""
+    ; the Destiny server (Cloudflare Worker, see server\README.md). Macros whose link in games.txt starts with this are loaded with the user's key.
+    ; the Destiny server (Cloudflare Worker, see server\README.md). Macros whose link in games.txt starts with this are loaded with the user's key.
+    ; FILL: your worker address, e.g. https://destiny-api.yourname.workers.dev/   (empty = nothing changes, links load as before)
+    global DAUTH := "https://destiny-api.maki02.workers.dev/"
 }
