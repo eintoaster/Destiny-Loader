@@ -1681,8 +1681,6 @@ LoaderLinks()
     global LOADER_API := "https://api.github.com/repos/eintoaster/Destiny-Loader/contents/Loader"
     global LOADER_RAW := LREPO "Loader"
     global SrcDir := ""
-    ; the Destiny server (Cloudflare Worker, see server\README.md). Macros whose link in games.txt starts with this are loaded with the user's key.
-    ; the Destiny server (Cloudflare Worker, see server\README.md). Macros whose link in games.txt starts with this are loaded with the user's key.
-    ; FILL: your worker address, e.g. https://destiny-api.yourname.workers.dev/   (empty = nothing changes, links load as before)
+    ; only macros whose link in games.txt starts with this need a key
     global DAUTH := "https://destiny-api.maki02.workers.dev/"
 }
