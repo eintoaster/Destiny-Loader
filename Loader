@@ -45,6 +45,7 @@ Global HttpNote := ""                  ; (what exactly failed in the last macro 
 Global SplashOn := true, SplashT0 := A_TickCount, SPLASH_MS := 3200, SplashEnd := 0
 Global SelT := 0
 Global Sel := 1, StatusTxt := "", StatusCol := 0, BtnTxt := "launch", Busy := false
+Global KeyAsk := {buf: "", done: true, ok: false, ih: 0}, KeyOpen := false   ; (the in-window key popup, see AskKey)
 Global Upd := {loader: 0, games: 0, state: "", until: 0, updated: false}
 
 Global LW := 820, LH := 520, ElfX := 40, ElfY := 66, ElfS := 1.12
@@ -349,6 +350,7 @@ Frame()
     if (StatusTxt != "")
         NLText(StatusTxt, rx, by + 60, StatusCol ? StatusCol : P("muted"), FTxt, rw, 60, 1, 0, true)
     ChangelogPopup(t, UI)
+    KeyPopup(t, UI)
     NLAlphaPage := 1.0
     Hits := HitsNext
     Present(Round(255 * WinA))
@@ -576,6 +578,14 @@ OnDown(wParam, lParam, msg, hwnd)
         if (cx >= h.x && cx < h.x + h.w && cy >= h.y && cy < h.y + h.h)
             HoverId := h.id
     switch HoverId {
+        case "kok":
+            KeyFinish(true)
+            return 0
+        case "kcancel":
+            KeyFinish(false)
+            return 0
+        case "kbg":
+            return 0
         case "close":
             return Quit()
         case "theme":
@@ -626,15 +636,103 @@ QuickStart()
     Launch(GAMES[Sel])
 }
 
+; the key window: drawn inside the loader (KeyPopup), typed with a keyboard hook; this waits until OK / Enter or cancel / Esc
 AskKey()
 {
-    global DKey, PrefDir, PrefFile
-    ib := InputBox("Enter your Destiny key.`nAsk the Destiny owner if you do not have one.", "Destiny", "w380 h150", DKey)
-    if (ib.Result != "OK" || Trim(ib.Value) = "")
+    global DKey, PrefDir, PrefFile, KeyAsk, KeyOpen, LG
+    ih := InputHook("L1000", "{Enter}{Esc}")
+    ih.KeyOpt("{Backspace}", "N"), ih.KeyOpt("{v}", "N")
+    ih.OnChar := KeyChar, ih.OnKeyDown := KeyDown, ih.OnEnd := KeyEnd
+    KeyAsk := {buf: "", done: false, ok: false, ih: ih}
+    KeyOpen := true
+    try WinActivate("ahk_id " LG.Hwnd)
+    ih.Start()
+    while (!KeyAsk.done)
+        Sleep(30)
+    KeyOpen := false
+    try ih.Stop()
+    if (!KeyAsk.ok || Trim(KeyAsk.buf) = "")
         return false
-    DKey := Trim(ib.Value)
+    DKey := Trim(KeyAsk.buf)
     try DirCreate(PrefDir), IniWrite(DKey, PrefFile, "loader", "key")
     return true
+}
+
+KeyFinish(ok)
+{
+    global KeyAsk
+    if (KeyAsk.done)
+        return
+    KeyAsk.ok := ok && Trim(KeyAsk.buf) != ""
+    KeyAsk.done := true
+}
+
+KeyChar(ih, ch)
+{
+    global KeyAsk
+    if (!KeyAsk.done && StrLen(KeyAsk.buf) < 64 && RegExMatch(ch, "^[A-Za-z0-9_-]$"))
+        KeyAsk.buf .= ch
+}
+
+KeyDown(ih, vk, sc)
+{
+    global KeyAsk
+    if (KeyAsk.done)
+        return
+    if (vk = 8)
+        KeyAsk.buf := SubStr(KeyAsk.buf, 1, -1)
+    else if (vk = 0x56 && GetKeyState("Ctrl", "P"))                       ; (Ctrl+V: only the characters a key can have)
+        KeyAsk.buf := SubStr(KeyAsk.buf RegExReplace(A_Clipboard, "[^A-Za-z0-9_-]"), 1, 64)
+}
+
+KeyEnd(ih)
+{
+    if (ih.EndReason = "EndKey")
+        KeyFinish(ih.EndKey = "Enter")
+}
+
+; the key window, over the menu (Enter / OK confirms, Esc / cancel closes, Ctrl+V pastes)
+KeyPopup(t, stops)
+{
+    global LW, LH, NLAlphaPage, KeyOpen, KeyAsk, FMid, FTxt, FSmall, FBtn, HoverId
+    ka := Lerp("key", KeyOpen ? 1 : 0, 0.22)
+    if (ka < 0.02)
+        return
+    pw := 420, ph := 238, px := (LW - pw) / 2, py := (LH - ph) / 2 + (1 - ka) * 14
+    NLAlphaPage := ka
+    NLRR(0, 0, LW, LH, 22, NLC(0, 0, 0, 150))
+    NLRR(px, py, pw, ph, 18, P("bg"))
+    NLRR(px, py, pw, ph, 18, P("card"))
+    SPGradBorder(px, py, pw, ph, 18, stops, t * 0.3, 1.4)
+    NLText("enter your key", px + 28, py + 20, P("text"), FMid, pw - 56, 26, 0, 1)
+    SPGradFill(px + 28, py + 50, 44, 3, 1.5, stops, t * 0.25, 1.0)
+    NLText("This macro needs a key. Ask the Destiny owner if you do not have one.", px + 28, py + 62, P("muted"), FTxt, pw - 56, 40, 0, 0, true)
+    fx := px + 28, fy := py + 112, fw := pw - 56, fh := 40
+    NLRR(fx, fy, fw, fh, 12, P("bg"))
+    SPGradBorder(fx, fy, fw, fh, 12, stops, t * 0.4, 1.4)
+    buf := KeyAsk.buf
+    caret := Mod(A_TickCount // 500, 2) ? "" : "|"
+    if (buf = "" && caret = "")
+        NLText("type or paste it here", fx + 14, fy, P("muted"), FTxt, fw - 28, fh, 0, 1)
+    else
+        NLText(buf caret, fx + 14, fy, P("text"), FTxt, fw - 28, fh, 0, 1)
+    bw := (pw - 56 - 10) / 2, by := py + ph - 66
+    hc := Lerp("kc", HoverId = "kcancel" ? 1 : 0, 0.25)
+    hk := Lerp("kk", HoverId = "kok" ? 1 : 0, 0.25)
+    NLRR(fx, by, bw, 42, 21, P("bg"))
+    NLRR(fx, by, bw, 42, 21, P("card", Round(255 * (0.4 + 0.6 * hc))))
+    NLRRLine(fx, by, bw, 42, 21, P("line"))
+    NLText("cancel", fx, by, P("text"), FBtn, bw, 42, 1, 1)
+    ok := Trim(buf) != ""
+    NLAlphaPage := ka * (ok ? 1.0 : 0.45)
+    SPGradFill(fx + bw + 10, by, bw, 42, 21, stops, t * 0.25, 1.0)
+    NLRR(fx + bw + 10, by, bw, 42, 21, NLC(255, 255, 255, Round(40 * hk * (ok ? 1 : 0))))
+    NLText("ok", fx + bw + 10, by, NLC(255, 255, 255), FBtn, bw, 42, 1, 1)
+    NLAlphaPage := 1.0
+    AddHit("kbg", 0, 0, LW, LH)                                           ; (the window behind does not react; added first so the buttons win)
+    AddHit("kcancel", fx, by, bw, 42)
+    if (ok)
+        AddHit("kok", fx + bw + 10, by, bw, 42)
 }
 
 Launch(gm)
