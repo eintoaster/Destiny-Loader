@@ -31,10 +31,9 @@ Global THEMES := Map("aurora", AUR, "cosmic", COSMIC
     , "violet", [[139, 92, 246], [99, 102, 241], [192, 132, 252]], "ocean", [[56, 189, 248], [37, 99, 235], [34, 211, 238]]
     , "mint", [[52, 211, 153], [20, 184, 166], [163, 230, 53]], "gold", [[251, 191, 36], [245, 158, 11], [253, 224, 71]])
 ; games.txt: name|subtitle|raw link|theme|version|tag (the last three are optional)
-; (the built-in list used before games.txt arrives: through the Destiny server once DAUTH is set, else the raw links)
+; (the built-in list used before games.txt arrives)
 Global GAMES := [MakeGame("Evade", "M0MENT4M Movement Macro", REPO "M0MENT4M", "aurora", "2.2")
-    , MakeGame("The Strongest Battlegrounds", "Destiny TSB Macro", REPO "Destiny%20Tsb", "cosmic", "1.2", "beta")
-    , MakeGame("Blade Ball", "Destiny Blade Ball Macro", DAUTH "macro/bb", "ember", "1.0", "key")]
+    , MakeGame("The Strongest Battlegrounds", "Destiny TSB Macro", REPO "Destiny%20Tsb", "cosmic", "1.2", "beta")]
 Global LastGame := ""
 Global Changelog := "M0MENT4M 2.2 Update! · TSB Update v1.2 Beta"
 Global News := []                      ; (the changelog popup's lines: "news|..." in games.txt)
@@ -630,7 +629,7 @@ QuickStart()
     if (LastGame != "" && GAMES[Sel].name != LastGame) {
         url := ""
         try url := IniRead(PrefFile, "loader", "url", "")
-        if (SubStr(url, 1, 8) = "https://")
+        if (SubStr(url, 1, 8) = "https://" && !InStr(url, "/macro/bb"))   ; (a saved Blade Ball link is dropped: that game is gone)
             return Launch({name: LastGame, sub: "", url: url})
     }
     Launch(GAMES[Sel])
