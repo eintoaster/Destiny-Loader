@@ -1,9 +1,5 @@
 changelog|M0MENT4M 2.5: health widget, auto lagswitch · TSB Update v1.2 Beta
 news|M0MENT4M 2.5 Update!
-news|Health and streak widget, kill feed, team list
-news|Auto lagswitch before landing (experimental)
-news|Landing marker works on ramps, stairs and roofs
-news|Fixed auto bhop
 news|TSB Update v1.2 Beta
 Evade|M0MENT4M Movement Macro|https://raw.githubusercontent.com/eintoaster/Macros/main/M0MENT4M|22D3EE-8B5CF6|2.5|updated
 The Strongest Battlegrounds|Destiny TSB Macro|https://raw.githubusercontent.com/eintoaster/Macros/main/Destiny%20Tsb|cosmic|1.2|beta
