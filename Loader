@@ -37,10 +37,10 @@ Global THEMES := Map("aurora", AUR, "cosmic", COSMIC
     , "mint", [[52, 211, 153], [20, 184, 166], [163, 230, 53]], "gold", [[251, 191, 36], [245, 158, 11], [253, 224, 71]])
 ; games.txt: name|subtitle|raw link|theme|version|tag (the last three are optional)
 ; (the built-in list used before games.txt arrives)
-Global GAMES := [MakeGame("Evade", "M0MENT4M Movement Macro", REPO "M0MENT4M", "aurora", "2.2")
+Global GAMES := [MakeGame("Evade", "Destiny Movement Macro", REPO "M0MENT4M", "aurora", "2.2")
     , MakeGame("The Strongest Battlegrounds", "Destiny TSB Macro", REPO "Destiny%20Tsb", "cosmic", "1.2", "beta")]
 Global LastGame := ""
-Global Changelog := "M0MENT4M 2.2 Update! · TSB Update v1.2 Beta"
+Global Changelog := "Destiny 2.2 Update! · TSB Update v1.2 Beta"
 Global News := []                      ; (the changelog popup's lines: "news|..." in games.txt)
 Global ClOpen := false                 ; (the changelog popup is open)
 Global DL := {on: false, p: 0}         ; (the macro download: p 0..1 for the launch button's bar, -1 = size not known)
@@ -138,7 +138,10 @@ for a in A_Args {
         SrcDir := SubStr(a, 6)
 }
 for f in ["games.cache", "Evade.cache"]
+    {
+    try FileDelete(AppDir "\Destiny\tools\" f)
     try FileDelete(AppDir "\M0MENT4M\tools\" f)
+}
 try LastGame := IniRead(PrefFile, "loader", "game", "")
 if (QuickLaunch) {
     SplashOn := false
